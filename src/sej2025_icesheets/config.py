@@ -17,9 +17,12 @@ REFERENCE_WARMING = {
     "HIGH": np.array([0.7, 1.2, 2.5, 5.0, 5.0, 5.0]),
 }
 CHECKPOINTS = (2100, 2200)
-SELECTION_SEED = 8172026 # these random seed variables match what was used in 2025 SEJ paper, but can be changed
+
+# these random seed variables match what was used in 2025 SEJ paper, but can be changed
+SELECTION_SEED = 8172026
 CMIP6_SAMPLE_SEED = 83126
 CMIP7_CRN_SEED = 100626
+
 TENSION_P = 0.03
 COMPONENTS = ("E", "W", "G")
 DEFAULT_COUPLED_FILENAME = "SEJ25_emulandice2050_recoupled_by_warming.csv"
