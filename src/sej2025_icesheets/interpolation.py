@@ -214,7 +214,6 @@ def interpolate_annual(sampled, annual_hist, boundary, shifts, tension_p=TENSION
         reproduce projection anchors and maintain continuity of
         the first derivative at internal knots.
     """
-    
     n = len(sampled)
     output = {}
     validations = []
