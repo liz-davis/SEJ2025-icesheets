@@ -1,54 +1,246 @@
 # SEJ2025-icesheets
-A module within FACTS2 that produces sea-level change projections from 2000-2300 by sampling from the structured-expert judgement ice sheet projections of Kopp et al. (in review). The preprint is available [here](https://essopenarchive.org/doi/full/10.22541/essoar.15011810/v1).
 
-This module relies on inputs of emissions-projected climate data. For example, you can use the output climate.nc file from the FAIR model container. Additional input data is located in this repository.
+A containerized application that generates projections of ice-sheet contributions to global mean sea-level change by sampling from the 2025 Structured Expert Judgement (SEJ) projections of Kopp et al. (in review).
 
-## Requirements of a FACTS2 module
-This section describes attributes of a module in the FACTS2 ecosystem.  
+This module was developed for integration into the [Framework for Assessing Changes to Sea-level (FACTS2)](https://github.com/fact-sealevel) and provides an updated alternative to the [bamber19-icesheets](https://github.com/fact-sealevel/bamber19-icesheets) module.
 
-### 4. Module input data is archived and publicly available
+The associated manuscript is available as a [preprint](https://essopenarchive.org/doi/full/10.22541/essoar.15011810/v1).
 
-We’re happy to create and submit a Zenodo record for your module input data in the fact-sealevel Zenodo community. If you’d rather archive the data yourself or use something other than Zenodo, that is also fine as long as it has a publicly accessible DOI.
+## Overview
 
-Accompanying module input data, there must be instructions to generate that input data. We recommend using this template, but exact guidance is still being developed.
+The `SEJ2025-icesheets` module produces annual projections of sea-level contributions from the East Antarctic Ice Sheet (EAIS), West Antarctic Ice Sheet (WAIS), and Greenland Ice Sheet (GrIS) from 2000 to 2300.
 
-### 5. Module has an entry in the facts module registry
+The module combines structured expert judgement projections, historical ice-sheet mass-balance observations, and emissions-driven global surface air temperature (GSAT) projections.
 
-The [FACTS module registry](https://github.com/fact-sealevel/facts-module-registry) is the interface through which the FACTS Experiment Builder (FEB) engages with modules in the FACTS2 ecosystem. Our module development tutorial (coming soon) will demonstrate creating an entry in the module registry. 
+The projection workflow includes:
 
-### 6. The module accepts standard forcing inputs and produces standard outputs
+1. **Climate scenario selection:** Uses FaIR-generated GSAT trajectories to select among three SEJ warming scenarios (LOW, INTERMEDIATE, and HIGH), based on warming conditions through 2100 and 2200.
+2. **Monte Carlo sampling:** Samples from 50,000 pre-coupled SEJ realizations, preserving the dependence structure across ice sheets and projection years. The coupled inputs also incorporate 2050 constraints derived from the emulandice framework.
+3. **Historical constraints:** Incorporates IMBIE v3 historical ice-sheet observations through 2023, together with precomputed boundary conditions for the transition to future projections.
+4. **Annual interpolation:** Generates continuous annual trajectories using a spline under tension, constrained by 2050, 2100, 2200, and 2300 projection values.
+5. **Global sea-level outputs:** Writes individual ice-sheet contributions as NetCDF files compatible with the FACTS2 `grd-fingerprinting` module.
 
-Check back for more information on this soon. 
+Spatial localization is performed separately through [grd-fingerprinting](https://github.com/fact-sealevel/grd-fingerprinting), rather than within the SEJ2025 module.
 
-## Contents
-This section describes each of the other files you'll see in this repository. 
+> **Development status:** The standalone application and Docker container have been tested successfully, including a demonstration of GRD localization. Formal integration into the FACTS2 module registry is still in development.
 
-### GitHub workflows files
-**Need to have**
-NOTE: Currently, these files are in `./.github/inactive-workflows` instead of `./.github/workflows`. When you are ready to run these commands (your module is nearly complete), move them into the `workflows/` directory and they will be picked up in CI/CD.
+## Example
 
-These are [container.yaml](./.github/inactive-workflows/container.yaml) and [pythonpackage.yaml](./.github/inactive-workflows/pythonpackage.yaml). These trigger certain actions when you push changes in your repository to GitHub. The pythonpackage file runs linting and formatting checks. The container file uses the Dockerfile in the repository and creates a Docker Image that is stores it in the GitHub container [registry](https://github.com/orgs/fact-sealevel/packages) assocaited with the fact-sealevel org (or another location). 
+This application can run on emissions-driven climate projections produced by an upstream FACTS2 climate module, such as [FaIR2](https://github.com/fact-sealevel).
 
-### .python-version, uv.lock and pyproject.toml
+The following example runs the module for SSP2-4.5 (`ssp245`) using 10,000 coupled SEJ realizations and produces annual projections from 2000 to 2300.
 
-These files are created by running the following uv `init` command. From the root of the module repository, run: 
-```shell
-uv init --app --package 
+### Setup
+
+Clone the repository:
+
+```bash
+git clone https://github.com/liz-davis/SEJ2025-icesheets.git
+cd SEJ2025-icesheets
 ```
-The [pyproject.toml](pyproject.toml) is a configuration file for your Python project (the FACTS module). Dependencies are listed under the [project] table (See line 10). In the example provided here, we have only added one dependency, the click package. Dependencies are added by running the following:
+
+Create directories for input and output data:
+
+```bash
+mkdir -p data/input/monte_carlo_sej_samples
+mkdir -p data/input/historical_obs
+mkdir -p output/ssp245
 ```
-uv add <package name>
+
+The module requires three external inputs:
+
+| Input | Description |
+|---|---|
+| `gsat.nc` | Global surface air temperature projections from an upstream FaIR2 climate run |
+| `SEJ25_emulandice2050_recoupled_by_warming.csv` | Pre-coupled SEJ2025 Monte Carlo realizations with 2050 emulandice constraints |
+| `imbie3_historical_constraints.npz` | Precomputed historical ice-sheet observations and interpolation boundary conditions derived from IMBIE v3 |
+
+Place the SEJ Monte Carlo CSV and historical constraints NPZ in their respective directories under `data/input/`.
+
+The `gsat.nc` file must be generated by an upstream climate module. It is not included in this repository.
+
+**Input-data availability:** The module-specific input datasets and their preprocessing provenance will be linked here once public archival and versioning are finalized. The broader SEJ2025 study data repository is available at [Zenodo](https://doi.org/10.5281/zenodo.23543612); availability of the exact runtime input files remains to be verified.
+
+### Run the module using Docker
+
+The example below runs a locally built Docker image. Replace `/path/to/fair2/output/fair2-climate` with the directory containing your `gsat.nc` file.
+
+From the repository root, build the container:
+
+```bash
+docker build -t sej2025-icesheets .
 ```
-To add the dependency to the project. And
+
+Run the application:
+
+```bash
+docker run --rm \
+  --mount type=bind,source="$PWD/data/input",target=/data/input,readonly \
+  --mount type=bind,source="/path/to/fair2/output/fair2-climate",target=/climate,readonly \
+  --mount type=bind,source="$PWD/output/ssp245",target=/output \
+  sej2025-icesheets \
+  --climate-data-file /climate/gsat.nc \
+  --coupled /data/input/monte_carlo_sej_samples/SEJ25_emulandice2050_recoupled_by_warming.csv \
+  --historical-constraints /data/input/historical_obs/imbie3_historical_constraints.npz \
+  --scenario ssp245 \
+  --family CMIP6 \
+  --baseyear 2005 \
+  --out /output \
+  --output-EAIS-gslr-file /output/eais_gslr.nc \
+  --output-WAIS-gslr-file /output/wais_gslr.nc \
+  --output-GIS-gslr-file /output/gris_gslr.nc \
+  --output-AIS-gslr-file /output/ais_gslr.nc
 ```
+
+The container reads the externally mounted scientific inputs and writes the resulting projections to `output/ssp245/` on the host computer.
+
+The Docker image is also built and published through GitHub Actions. A stable, versioned GHCR image reference will be documented following the initial software release.
+
+### Run locally without Docker
+
+The module can alternatively be installed and executed using [uv](https://docs.astral.sh/uv/):
+
+```bash
 uv sync
+uv run sej2025-icesheets --help
 ```
-To update the project's environment to include the new dependency. 
 
-As you build your module, run `uv add ...` to add any required packages such as Xarray, SciPy, etc. 
+The same command-line arguments used in the Docker example can be supplied using local file paths.
 
-The [uv.lock](uv.lock) is a cross-platform lockfile that contains the exact resolved versions of all packages installed in the project environment. You can read more about it [here](https://docs.astral.sh/uv/concepts/projects/layout/#the-lockfile). When you add a dependency to your project, both the pyproject.toml and uv.lock files are updated. 
+## Features
 
-The [.python-version](.python-version) file specifies the Python version used in the project. Read more [here](https://docs.astral.sh/uv/concepts/python-versions/#python-version-files).
+The command-line interface accepts the following options:
+
+| Option | Description |
+|---|---|
+| `--climate-data-file` | Required. Path to the upstream FaIR GSAT NetCDF file |
+| `--coupled` | Required. Path to the coupled SEJ2025 Monte Carlo CSV |
+| `--historical-constraints` | Required. Path to the precomputed IMBIE historical constraints NPZ |
+| `--scenario` | Required. Emissions scenario identifier, e.g., `ssp245` |
+| `--family` | Climate scenario family (`CMIP6` or `CMIP7`); default `CMIP6` |
+| `--baseyear` | Reference year for GMSL output; default `2005` |
+| `--out` | Required. Directory for intermediate and diagnostic output files |
+| `--output-EAIS-gslr-file` | Optional output path for EAIS GMSL projections |
+| `--output-WAIS-gslr-file` | Optional output path for WAIS GMSL projections |
+| `--output-GIS-gslr-file` | Optional output path for Greenland GMSL projections |
+| `--output-AIS-gslr-file` | Optional output path for aggregate AIS diagnostic projections |
+
+The `--gsat` and `--pathway` options are also accepted as aliases for `--climate-data-file` and `--scenario`, respectively.
+
+The current standalone CLI supports single-pathway CMIP6 experiments. Although `CMIP7` is an accepted family option, the CMIP7 common-random-number implementation requires coordinated multi-pathway execution and is not yet supported through this single-pathway CLI.
+
+To display the current command-line help:
+
+```bash
+docker run --rm sej2025-icesheets --help
+```
+
+## Results
+
+If the module runs successfully, the requested GMSL output files are written to the specified locations.
+
+### Global mean sea-level projections
+
+The module produces separate contributions for the three ice-sheet components and an optional Antarctic aggregate.
+
+| Output | Component | Budget term | Source region |
+|---|---|---|---|
+| `eais_gslr.nc` | East Antarctic Ice Sheet | `ais` | `EAIS` |
+| `wais_gslr.nc` | West Antarctic Ice Sheet | `ais` | `WAIS` |
+| `gris_gslr.nc` | Greenland Ice Sheet | `gris` | `ALL` |
+| `ais_gslr.nc` | Total Antarctic Ice Sheet | `ais` | `AIS` |
+
+The GMSL files contain a `sea_level_change` variable with dimensions corresponding to samples, years, budget term, and source region.
+
+Outputs are expressed in millimeters relative to the specified base year (default 2005).
+
+The aggregate AIS file is provided for diagnostic and validation purposes. It should **not** be passed to GRD fingerprinting alongside EAIS and WAIS, as doing so would double-count Antarctic contributions.
+
+### Intermediate and diagnostic outputs
+
+The module also generates:
+
+- `annual_ice_sheet_trajectories_2000_2300.nc` — annual ice-sheet trajectories in centimeters relative to the original 1995–2014 reference period.
+- `sampled_sej2025_realizations.csv` — sampled, coupled SEJ Monte Carlo realizations.
+- `trajectory_validation.csv` — interpolation knot and derivative-continuity validation results.
+
+### Localized sea-level projections
+
+Local sea-level contributions are calculated using the separate [grd-fingerprinting](https://github.com/fact-sealevel/grd-fingerprinting) module.
+
+A fingerprint mapping file is included at:
+
+`data/input/mappings/sej2025_fingerprintmap.yml`
+
+The mapping associates the SEJ2025 components with:
+
+- EAIS: `fprint_eais.nc`
+- WAIS: `fprint_wais.nc`
+- GrIS: `fprint_gis.nc`
+
+The fingerprint datasets are available separately from [Zenodo record 7478192](https://zenodo.org/records/7478192).
+
+Antarctica and Greenland are processed in separate GRD runs according to their respective budget terms.
+
+This workflow has been tested using 10,000 realizations and a single location (40.70°N, 74.01°W; location ID 12). The resulting localized NetCDF files retained the full ensemble and projection period, contained finite values, and reproduced the 2005 baseline.
+
+For instructions on configuring and executing GRD, see the [GRD module integration guide](https://github.com/fact-sealevel/grd-fingerprinting/blob/prototype/wiring_a_gmsl_module.md).
+
+## Build the container locally
+
+To build the image from the repository root:
+
+```bash
+docker build -t sej2025-icesheets .
+```
+
+To check the application's command-line interface:
+
+```bash
+docker run --rm sej2025-icesheets --help
+```
+
+The Docker image uses Python 3.13 and installs the dependencies specified in `pyproject.toml` and `uv.lock`.
+
+The repository includes GitHub Actions workflows for Python formatting/linting checks and automated container builds for Linux AMD64 and ARM64 architectures.
+
+## Validation
+
+The SEJ2025 module has undergone preliminary structural, numerical, and reproducibility testing for an SSP2-4.5 experiment with 10,000 realizations.
+
+Validation has confirmed:
+
+- Matching sample and year coordinates across all GMSL component outputs.
+- Zero sea-level contribution in the 2005 base year.
+- Consistency between the aggregate AIS output and the sum of EAIS and WAIS within 0.001 mm.
+- Numerically identical GMSL outputs from local Python and Docker runs.
+- Numerically identical outputs before and after code-formatting and linting corrections.
+- Successful standalone localization through the GRD prototype for Antarctica and Greenland.
+
+Broader scientific validation across additional climate scenarios, output distributions, and projection anchors remains ongoing.
+
+## References and data availability
+
+**Scientific methodology**
+
+Kopp et al. (in review). Structured expert judgement projections of ice-sheet contributions to sea-level rise. [Preprint](https://essopenarchive.org/doi/full/10.22541/essoar.15011810/v1).
+
+**Data and external modules**
+
+- [SEJ2025 study data repository](https://doi.org/10.5281/zenodo.23543612)
+- [FACTS2 framework](https://github.com/fact-sealevel)
+- [grd-fingerprinting module](https://github.com/fact-sealevel/grd-fingerprinting)
+- [GRD fingerprint data](https://zenodo.org/records/7478192)
+- [IMBIE ice-sheet mass-balance assessment](https://imbie.org/)
+
+Additional input-data provenance, processing instructions, and version-specific identifiers will be documented before the initial software release.
+
+## Support
+
+Source code is available at https://github.com/liz-davis/SEJ2025-icesheets.
+
+Please report bugs, questions, or feature requests through the [GitHub issue tracker](https://github.com/liz-davis/SEJ2025-icesheets/issues).
+
+For licensing information, see the [LICENSE](LICENSE) file in this repository.
 
 The `uv init` command also created a directory, `./src/`, containing a `__init__.py` file. This will hold the scripts in your package. (To do: add / ref IO fns provided by FACTS). For an example of how to create the rest of the scripts in the module see our [module development tutorial]() (coming soon).
