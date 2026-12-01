@@ -1,13 +1,10 @@
 # SEJ2025-icesheets
-A module within FACTS2 that produces sea-level change projections from 2000-2300 by sampling from the structured-expert judgement ice sheet projections of Kopp et al. (in review).
+A module within FACTS2 that produces sea-level change projections from 2000-2300 by sampling from the structured-expert judgement ice sheet projections of Kopp et al. (in review). The pre-print is available [here] (https://essopenarchive.org/doi/full/10.22541/essoar.15011810/v1).
 
 This module relies on inputs of emissions-projected climate data. For example, you can use the output climate.nc file from the FAIR model container. Additional input data is located in this repository.
 
 ## Requirements of a FACTS2 module
 This section describes attributes of a module in the FACTS2 ecosystem. 
-
-### 1. Module has an associated GitHub repository
-This is the repository that you create based off of this template. It can be located in the [fact-sealevel](https://github.com/fact-sealevel) GitHub organization or elsewhere. If it is located elsewhere, the repository must be public and must have permissions for GitHub Packages. You can read more about these [here](https://docs.github.com/en/packages/learn-github-packages/introduction-to-github-packages). If you're unsure about any of this, please reach out to us! We are happy to help sort through this part of module development. 
 
 ### 2. The module is a command line application
 All modules in the FACTS2 ecosystem must be command line applications. We provide instructions that use the [Click](https://click.palletsprojects.com/en/stable/) (Command Line Interface Creation Kit) package but you are also free to use another method if you prefer. 
