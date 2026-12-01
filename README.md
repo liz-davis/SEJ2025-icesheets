@@ -31,10 +31,6 @@ This is used to track changes in the module. We use the [keep a changelog](https
 **Need to have**
 These ensure certain files are not tracked by GitHub and when creating a Docker container. The versions provided in this repository are a pretty good start but you can make any modifications or additions that are necessary. 
 
-### [LICENSE](LICENSE)
-**Need to have**
-We recomend the MIT license. 
-
 
 ### GitHub workflows files
 **Need to have**
