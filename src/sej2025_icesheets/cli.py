@@ -17,7 +17,6 @@ from .sampling import sample_coupled_rows
 from .scenario_selection import read_fair_gsat, select_scenarios
 
 
-# Build out your modules CLI entrypoint here
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(

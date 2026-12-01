@@ -1,4 +1,20 @@
-"""Draw coupled 2050/2100/2200/2300 ice-sheet endpoints from a fixed CSV."""
+"""Sample coupled SEJ2025 ice-sheet projection realizations.
+
+This module selects Monte Carlo realizations from a precomputed CSV
+containing coupled ice-sheet projections for EAIS, WAIS, and Greenland.
+
+Each row represents a jointly sampled realization containing 2050
+emulandice-derived constraints and SEJ projections for 2100, 2200,
+and 2300 under the LOW, INTERMEDIATE, and HIGH warming scenarios.
+
+The dependence structure among ice-sheet components and projection
+years was established during offline preprocessing. This module
+preserves that dependence by sampling complete rows rather than
+independently sampling individual components or projection years.
+
+The selected warming scenario determines which projection columns
+are extracted from the sampled coupled realization.
+"""
 
 from __future__ import annotations
 
@@ -38,9 +54,43 @@ def crn_indices_by_sample_id(selection, n_rows, seed=CMIP7_CRN_SEED):
 
 
 def sample_coupled_rows(selection, coupled, family="CMIP6", seed=None):
-    """Select *whole rows*: never independently sample components or anchor years.
+    """Sample complete coupled SEJ2025 trajectories for selected warming scenarios.
 
-    Preserves CMIP6 with-replacement and CMIP7 sample-ID CRN behavior.
+    Each Monte Carlo realization selects one entire row from the
+    precomputed coupled SEJ dataset. The selected warming scenario
+    then determines which 2050, 2100, 2200, and 2300 endpoint values
+    are extracted for EAIS, WAIS, and Greenland.
+
+    Sampling complete rows preserves the offline dependence structure
+    among ice-sheet components and projection years. No additional
+    correlation or rank-matching procedure is performed here.
+
+    Parameters
+    ----------
+    selection : pandas.DataFrame
+        FaIR scenario-selection results, including selected_scenario.
+        CMIP7 additionally requires sample_id and ssp columns.
+
+    coupled : pandas.DataFrame
+        Precomputed coupled SEJ Monte Carlo realizations. Rows contain
+        projected contributions for all ice-sheet components,
+        warming scenarios, and endpoint years.
+
+    family : {"CMIP6", "CMIP7"}
+
+    seed : int, optional
+        Override the default sampling seed for reproducibility.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Original scenario-selection information augmented with:
+            - Selected coupled trajectory row indices and identifiers
+            - Sampling-method metadata
+            - 2050 projection knots (cm)
+            - 2100, 2200, and 2300 SEJ endpoint values (mm)
+
+        The resulting DataFrame is passed to interpolate_annual().
     """
     family = family.upper()
     if family == "CMIP6":
