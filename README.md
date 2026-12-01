@@ -1,5 +1,5 @@
 # SEJ2025-icesheets
-A module within FACTS2 that produces sea-level change projections from 2000-2300 by sampling from the structured-expert judgement ice sheet projections of Kopp et al. (in review). The pre-print is available [here] (https://essopenarchive.org/doi/full/10.22541/essoar.15011810/v1).
+A module within FACTS2 that produces sea-level change projections from 2000-2300 by sampling from the structured-expert judgement ice sheet projections of Kopp et al. (in review). The pre-print is available [here](https://essopenarchive.org/doi/full/10.22541/essoar.15011810/v1).
 
 This module relies on inputs of emissions-projected climate data. For example, you can use the output climate.nc file from the FAIR model container. Additional input data is located in this repository.
 
