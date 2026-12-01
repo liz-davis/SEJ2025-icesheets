@@ -1,6 +1,27 @@
 """
-Annual SEJ2025 sea-level trajectories using tension spline.
+Generate annual SEJ2025 ice-sheet sea-level trajectories using a spline under tension.
 
+This module combines historical ice-sheet observations with future projection
+anchors to produce annual sea-level contributions from 2000 through 2300.
+
+Historical contributions (2000–2023) are taken directly from preprocessed
+IMBIE v3 observations. Future contributions (2024–2300) are interpolated
+using a spline under tension, constrained by:
+
+    - A fitted December 2023 historical boundary value and observed rate
+    - 2050 emulandice-derived projection values
+    - 2100, 2200, and 2300 SEJ projection values
+
+The spline provides a smooth trajectory between projection anchors while
+preserving the prescribed values at each knot. The tension parameter
+controls the shape of the interpolation between these points.
+
+Historical preprocessing is performed separately in
+scripts/preprocessing/preprocess_imbie.py.
+
+All internal trajectories are expressed in centimeters relative to the
+1995–2014 reference period. Conversion to FACTS2-compatible GMSL outputs
+in millimeters relative to a specified base year occurs separately.
 """
 
 from __future__ import annotations
@@ -14,11 +35,47 @@ MM_TO_CM = 0.1
 
 
 class TensionSpline:
-    """Classical interpolating spline under tension with continuous first derivative."""
+    """Interpolate projection values using a spline under tension.
+
+    The spline passes through all specified knots and maintains continuity
+    of the first derivative (rate of sea-level change) between intervals.
+
+    The spline produces smooth transitions
+    between projection anchors. The tension parameter controls the
+    curvature of the interpolated trajectory.
+
+    The implementation supports multiple realizations simultaneously,
+    allowing the same knot years to be used for an entire ensemble.
+
+    Parameters
+    ----------
+    x : array-like
+        One-dimensional array of knot locations (decimal years).
+
+    y : array-like
+        Sea-level contributions at each knot (cm).
+        Shape is (n_knots, n_samples), or (n_knots,) for one trajectory.
+
+    p : float
+        Spline tension parameter. The SEJ2025 implementation uses
+        TENSION_P = 0.03 by default.
+
+    left_slope : float or array-like
+        Prescribed initial rate of sea-level change (cm/year) at the
+        first knot, derived from the historical boundary conditions.
+
+    Attributes
+    ----------
+    M : numpy.ndarray
+        Coefficients calculated by solving the spline system.
+        These determine the curvature between interpolation knots.."""
 
     def __init__(self, x, y, p, left_slope):
         self.x = np.asarray(x, float)
         y = np.asarray(y, float)
+        # Accept either one trajectory or an ensemble of trajectories.
+        # Internally, all calculations use a two-dimensional array with
+        # one column per realization.
         if y.ndim == 1:
             y = y[:, None]
             self.squeeze = True
@@ -63,6 +120,17 @@ class TensionSpline:
         return M
 
     def _eval(self, xx, derivative=False):
+    """Evaluate the spline or its first derivative at requested years.
+
+    Parameters
+    ----------
+    xx : array-like
+        Years at which to evaluate the interpolated trajectories.
+
+    derivative : bool
+        If True, return the rate of sea-level change (cm/year).
+        Otherwise, return sea-level contributions (cm).
+    """
         xx = np.atleast_1d(np.asarray(xx, float))
         out = np.empty((len(xx), self.y.shape[1]), float)
         idx = np.searchsorted(self.x, xx, side="right") - 1
@@ -102,12 +170,51 @@ class TensionSpline:
 
 
 def interpolate_annual(sampled, annual_hist, boundary, shifts, tension_p=TENSION_P):
-    """Output cm, shape (sample, year) for E, W, G, AIS, SLR.
+     """Generate annual ice-sheet sea-level contributions from 2000 to 2300.
 
-    historical columns are E_cm, W_cm and G_cm, with calendar_year.
-    The SEJ 2100/2200/2300 endpoint columns are in mm (2005 baseline);
-    knots at 2050 and historical observations are in cm.
+    Historical contributions are retained for 2000–2023. Future trajectories
+    are generated using a spline under tension, constrained by the fitted
+    historical boundary and SEJ2025 projection anchors.
+
+    Parameters
+    ----------
+    sampled : pandas.DataFrame
+        Coupled SEJ Monte Carlo realizations containing 2050 emulandice
+        constraints and 2100, 2200, and 2300 SEJ projection values.
+
+    annual_hist : pandas.DataFrame
+        Historical December sea-level contributions in centimeters,
+        with columns calendar_year, E_cm, W_cm, and G_cm.
+
+    boundary : dict
+        Initial spline boundary conditions for each component:
+        (decimal year, contribution in cm, rate in cm/year).
+
+    shifts : dict
+        Component-specific reference-period adjustments (cm) used
+        to express SEJ projection anchors on the historical baseline.
+
+    tension_p : float
+        Spline tension parameter (default: TENSION_P = 0.03).
+
+    Returns
+    -------
+    output : dict
+        Annual sea-level contribution arrays (n_samples, n_years),
+        in centimeters relative to 1995–2014.
+
+        E   : East Antarctic Ice Sheet
+        W   : West Antarctic Ice Sheet
+        G   : Greenland Ice Sheet
+        AIS : E + W
+        SLR : AIS + G
+
+    validation : pandas.DataFrame
+        Numerical checks confirming that interpolated trajectories
+        reproduce projection anchors and maintain continuity of
+        the first derivative at internal knots.
     """
+    
     n = len(sampled)
     output = {}
     validations = []
