@@ -23,15 +23,6 @@ Check back for more information on this soon.
 ## Contents
 This section describes each of the other files you'll see in this repository. 
 
-### [Changelog](CHANGELOG.md)
-**Nice to have**. 
-This is used to track changes in the module. We use the [keep a changelog](https://keepachangelog.com/en/1.1.0/) framework. 
-
-### [.dockerignore](.dockerignore) and [.gitignore](.gitignore)
-**Need to have**
-These ensure certain files are not tracked by GitHub and when creating a Docker container. The versions provided in this repository are a pretty good start but you can make any modifications or additions that are necessary. 
-
-
 ### GitHub workflows files
 **Need to have**
 NOTE: Currently, these files are in `./.github/inactive-workflows` instead of `./.github/workflows`. When you are ready to run these commands (your module is nearly complete), move them into the `workflows/` directory and they will be picked up in CI/CD.
