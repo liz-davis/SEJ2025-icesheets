@@ -120,17 +120,17 @@ class TensionSpline:
         return M
 
     def _eval(self, xx, derivative=False):
-    """Evaluate the spline or its first derivative at requested years.
+        """Evaluate the spline or its first derivative at requested years.
+        
+        Parameters
+        ----------
+        xx : array-like
+            Years at which to evaluate the interpolated trajectories.
 
-    Parameters
-    ----------
-    xx : array-like
-        Years at which to evaluate the interpolated trajectories.
-
-    derivative : bool
-        If True, return the rate of sea-level change (cm/year).
-        Otherwise, return sea-level contributions (cm).
-    """
+        derivative : bool
+            If True, return the rate of sea-level change (cm/year).
+            Otherwise, return sea-level contributions (cm).
+        """
         xx = np.atleast_1d(np.asarray(xx, float))
         out = np.empty((len(xx), self.y.shape[1]), float)
         idx = np.searchsorted(self.x, xx, side="right") - 1
