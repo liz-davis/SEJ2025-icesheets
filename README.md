@@ -4,15 +4,7 @@ A module within FACTS2 that produces sea-level change projections from 2000-2300
 This module relies on inputs of emissions-projected climate data. For example, you can use the output climate.nc file from the FAIR model container. Additional input data is located in this repository.
 
 ## Requirements of a FACTS2 module
-This section describes attributes of a module in the FACTS2 ecosystem. 
-
-### 2. The module is a command line application
-All modules in the FACTS2 ecosystem must be command line applications. We provide instructions that use the [Click](https://click.palletsprojects.com/en/stable/) (Command Line Interface Creation Kit) package but you are also free to use another method if you prefer. 
-
-If you'd like guidance on structuring your module as a command line application, check out our [module development tutorial]() (coming soon). Our instructions use [uv](https://docs.astral.sh/uv/) for package management, but you can use whatever works for you. 
-
-### 3. The module application has a Docker image
-All FACTS2 modules must contain a [Dockerfile](https://docs.docker.com/build/concepts/dockerfile/) in order to build an image of the Docker container associated with the module. We recommend using GitHub Actions to build and deploy an image that is hosted in a Docker Container Registry. 
+This section describes attributes of a module in the FACTS2 ecosystem.  
 
 ### 4. Module input data is archived and publicly available
 
@@ -43,9 +35,6 @@ These ensure certain files are not tracked by GitHub and when creating a Docker 
 **Need to have**
 We recomend the MIT license. 
 
-### [justfile](justfile)
-**Nice to have**
-This helps with formatting and automatically running checks and tests in your repostiory. You can read more about it [here](https://just.systems/man/en/). 
 
 ### GitHub workflows files
 **Need to have**
